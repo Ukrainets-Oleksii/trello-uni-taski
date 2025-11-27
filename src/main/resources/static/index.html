@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <title>TrelloMy</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        h2 { margin-top: 40px; }
+        .board, .list, .task {
+            padding: 10px;
+            border: 1px solid #ccc;
+            margin: 5px 0;
+            border-radius: 5px;
+        }
+        .tasks-container { margin-left: 20px; }
+    </style>
+</head>
+
+<body>
+
+<h1>TrelloMy</h1>
+
+<!-- BOARDS -->
+<h2>Boards</h2>
+<input id="boardName" placeholder="Board name" />
+<button onclick="createBoard()">Create</button>
+
+<div id="boards"></div>
+
+
+<!-- LISTS -->
+<h2>Lists</h2>
+
+<div>
+    <select id="boardSelect" onchange="loadLists()"></select>
+</div>
+
+<input id="listName" placeholder="List name" />
+<button onclick="createList()">Create List</button>
+
+<div id="lists"></div>
+
+
+<!-- TASKS -->
+<h2>Tasks</h2>
+
+<select id="listSelect" onchange="loadTasks()"></select>
+
+<input id="taskTitle" placeholder="Task title" />
+<input id="taskDescription" placeholder="Task description" />
+<button onclick="createTask()">Create Task</button>
+
+<div id="tasks"></div>
+
+
+<script>
+
+    const API = '';
+
+    // ---------------- BOARDS ----------------
+
+    async function loadBoards() {
+        const res = await fetch('/boards');
+        const boards = await res.json();
+
+        const boardsDiv = document.getElementById('boards');
+        const boardSelect = document.getElementById('boardSelect');
+
+        boardsDiv.innerHTML = '';
+        boardSelect.innerHTML = '<option value="">-- select board --</option>';
+
+        boards.forEach(b => {
+            boardsDiv.innerHTML += `<div class="board">${b.name} (id: ${b.id})</div>`;
+            boardSelect.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+        });
+    }
+
+    async function createBoard() {
+        const name = document.getElementById('boardName').value;
+        await fetch(`/boards?name=${encodeURIComponent(name)}`, { method: 'POST' });
+        await loadBoards();
+    }
+
+
+    // ---------------- LISTS ----------------
+
+    async function loadLists() {
+        const boardId = document.getElementById('boardSelect').value;
+        if (!boardId) return;
+
+        const res = await fetch(`/lists/board/${boardId}`);
+        const lists = await res.json();
+
+        const listsDiv = document.getElementById('lists');
+        const listSelect = document.getElementById('listSelect');
+
+        listsDiv.innerHTML = '';
+        listSelect.innerHTML = '';
+
+        lists.forEach(l => {
+            listsDiv.innerHTML += `<div class="list">${l.name} (id: ${l.id})</div>`;
+            listSelect.innerHTML += `<option value="${l.id}">${l.name}</option>`;
+        });
+
+        loadTasks();
+    }
+
+    async function createList() {
+        const name = document.getElementById('listName').value;
+        const boardId = document.getElementById('boardSelect').value;
+
+        await fetch(`/lists?name=${encodeURIComponent(name)}&boardId=${boardId}`, { method: 'POST' });
+        await loadLists();
+    }
+
+
+    // ---------------- TASKS ----------------
+
+    async function loadTasks() {
+        const listId = document.getElementById('listSelect').value;
+        if (!listId) return;
+
+        const res = await fetch(`/tasks/list/${listId}`);
+        const tasks = await res.json();
+
+        const tasksDiv = document.getElementById('tasks');
+        tasksDiv.innerHTML = '';
+
+        tasks.forEach(t => {
+            tasksDiv.innerHTML += `
+                <div class="task">
+                    <b>${t.title}</b> (id: ${t.id})<br>
+                    ${t.description}<br><br>
+
+                    <button onclick="deleteTask('${t.id}')">Delete</button>
+                </div>`;
+        });
+    }
+
+    async function createTask() {
+        const listId = document.getElementById('listSelect').value;
+        const title = document.getElementById('taskTitle').value;
+        const desc = document.getElementById('taskDescription').value;
+
+        const body = {
+            title: title,
+            description: desc,
+            listId: listId
+        };
+
+        await fetch('/tasks', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+
+        loadTasks();
+    }
+
+    async function deleteTask(id) {
+        await fetch(`/tasks/${id}`, { method: 'DELETE' });
+        loadTasks();
+    }
+
+
+    // ---------------- LOAD EVERYTHING ON START ----------------
+
+    loadBoards();
+
+</script>
+
+</body>
+</html>

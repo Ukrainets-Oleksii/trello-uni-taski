@@ -1,0 +1,141 @@
+@startuml Sequence Diagram - Create Task
+
+actor User
+participant "TaskController" as Controller
+participant "TaskService" as Service
+participant "TaskRepository" as Repository
+database "H2 Database" as DB
+
+User -> Controller: POST /tasks\nCreateTaskRequest
+activate Controller
+
+Controller -> Service: createTask(request)
+activate Service
+
+Service -> Repository: findByListIdOrderByPositionAsc(listId)
+activate Repository
+Repository -> DB: SELECT * FROM tasks WHERE list_id = ?
+DB --> Repository: List<Task>
+deactivate Repository
+Repository --> Service: List<Task>
+
+Service -> Service: Calculate new position
+
+Service -> Repository: save(task)
+activate Repository
+Repository -> DB: INSERT INTO tasks (...)
+DB --> Repository: Task
+deactivate Repository
+Repository --> Service: Task
+
+Service --> Controller: Task
+deactivate Service
+
+Controller --> User: Task (JSON)
+deactivate Controller
+
+@enduml
+
+@startuml Sequence Diagram - Move Task
+
+actor User
+participant "TaskController" as Controller
+participant "TaskService" as Service
+participant "TaskRepository" as Repository
+database "H2 Database" as DB
+
+User -> Controller: POST /tasks/{id}/move\nMoveTaskRequest
+activate Controller
+
+Controller -> Service: moveTask(taskId, request)
+activate Service
+
+Service -> Repository: findById(taskId)
+activate Repository
+Repository -> DB: SELECT * FROM tasks WHERE id = ?
+DB --> Repository: Task
+deactivate Repository
+Repository --> Service: Task
+
+alt Task not found
+    Service --> Controller: NotFoundException
+    Controller --> User: 404 Not Found
+else Task found
+    Service -> Repository: findByListIdOrderByPositionAsc(oldListId)
+    activate Repository
+    Repository -> DB: SELECT * FROM tasks WHERE list_id = ?
+    DB --> Repository: List<Task>
+    deactivate Repository
+    Repository --> Service: List<Task>
+    
+    Service -> Service: Remove task from old list
+    Service -> Service: Reorder old list
+    
+    Service -> Repository: findByListIdOrderByPositionAsc(newListId)
+    activate Repository
+    Repository -> DB: SELECT * FROM tasks WHERE list_id = ?
+    DB --> Repository: List<Task>
+    deactivate Repository
+    Repository --> Service: List<Task>
+    
+    Service -> Service: Insert task into new list
+    Service -> Service: Reorder new list
+    
+    Service -> Repository: saveAll(tasks)
+    activate Repository
+    Repository -> DB: UPDATE tasks SET position = ? WHERE id = ?
+    DB --> Repository: void
+    deactivate Repository
+    
+    Service --> Controller: Task
+    deactivate Service
+    
+    Controller --> User: Task (JSON)
+end
+deactivate Controller
+
+@enduml
+
+@startuml Sequence Diagram - Update Task
+
+actor User
+participant "TaskController" as Controller
+participant "TaskService" as Service
+participant "TaskRepository" as Repository
+database "H2 Database" as DB
+
+User -> Controller: PUT /tasks/{id}\nUpdateTaskRequest
+activate Controller
+
+Controller -> Service: updateTask(taskId, request)
+activate Service
+
+Service -> Repository: findById(taskId)
+activate Repository
+Repository -> DB: SELECT * FROM tasks WHERE id = ?
+DB --> Repository: Task
+deactivate Repository
+Repository --> Service: Task
+
+alt Task not found
+    Service --> Controller: NotFoundException
+    Controller --> User: 404 Not Found
+else Task found
+    Service -> Service: Update task fields
+    
+    Service -> Repository: save(task)
+    activate Repository
+    Repository -> DB: UPDATE tasks SET title = ?, description = ? WHERE id = ?
+    DB --> Repository: Task
+    deactivate Repository
+    Repository --> Service: Task
+    
+    Service --> Controller: Task
+    deactivate Service
+    
+    Controller --> User: Task (JSON)
+end
+deactivate Controller
+
+@enduml
+

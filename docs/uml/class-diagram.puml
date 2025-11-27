@@ -1,0 +1,193 @@
+@startuml Class Diagram - Trello-My
+
+package "Model" {
+  class Board {
+    - String id
+    - String name
+    + getId() : String
+    + getName() : String
+    + setName(String) : void
+  }
+
+  class TaskList {
+    - String id
+    - String name
+    - String boardId
+    + getId() : String
+    + getName() : String
+    + getBoardId() : String
+    + setName(String) : void
+  }
+
+  class Task {
+    - String id
+    - String title
+    - String description
+    - String listId
+    - Integer position
+    + getId() : String
+    + getTitle() : String
+    + getDescription() : String
+    + getListId() : String
+    + getPosition() : Integer
+    + setTitle(String) : void
+    + setDescription(String) : void
+    + setListId(String) : void
+    + setPosition(Integer) : void
+  }
+}
+
+package "DTO" {
+  class CreateTaskRequest {
+    - String title
+    - String description
+    - String listId
+  }
+
+  class UpdateTaskRequest {
+    - String title
+    - String description
+  }
+
+  class MoveTaskRequest {
+    - String targetListId
+    - Integer newPosition
+  }
+}
+
+package "Controller" {
+  class BoardController {
+    - BoardService boardService
+    + createBoard(String) : Board
+    + getBoards() : List<Board>
+  }
+
+  class TaskListController {
+    - TaskListService taskListService
+    + createTaskList(String, String) : TaskList
+    + getTaskListsByBoard(String) : List<TaskList>
+  }
+
+  class TaskController {
+    - TaskService taskService
+    + createTask(CreateTaskRequest) : Task
+    + updateTask(String, UpdateTaskRequest) : Task
+    + deleteTask(String) : void
+    + moveTask(String, MoveTaskRequest) : Task
+    + getTasksByList(String) : List<Task>
+  }
+}
+
+package "Service" {
+  interface BoardService {
+    + createBoard(String) : Board
+    + getBoards() : List<Board>
+  }
+
+  interface TaskListService {
+    + createTaskList(String, String) : TaskList
+    + getTaskListsByBoard(String) : List<TaskList>
+  }
+
+  interface TaskService {
+    + createTask(CreateTaskRequest) : Task
+    + updateTask(String, UpdateTaskRequest) : Task
+    + getTaskById(String) : Task
+    + moveTask(String, MoveTaskRequest) : Task
+    + getTasksByList(String) : List<Task>
+    + deleteTask(String) : void
+  }
+
+  class BoardServiceImpl {
+    - BoardRepository boardRepository
+    + createBoard(String) : Board
+    + getBoards() : List<Board>
+  }
+
+  class TaskListServiceImpl {
+    - TaskListRepository taskListRepository
+    + createTaskList(String, String) : TaskList
+    + getTaskListsByBoard(String) : List<TaskList>
+  }
+
+  class TaskServiceImpl {
+    - TaskRepository taskRepository
+    + createTask(CreateTaskRequest) : Task
+    + updateTask(String, UpdateTaskRequest) : Task
+    + getTaskById(String) : Task
+    + moveTask(String, MoveTaskRequest) : Task
+    + getTasksByList(String) : List<Task>
+    + deleteTask(String) : void
+    - reorderList(List<Task>) : void
+    - insertIntoList(List<Task>, Task, Integer) : void
+  }
+}
+
+package "Repository" {
+  interface BoardRepository {
+    + save(Board) : Board
+    + findById(String) : Optional<Board>
+    + findAll() : List<Board>
+  }
+
+  interface TaskListRepository {
+    + save(TaskList) : TaskList
+    + findById(String) : Optional<TaskList>
+    + findAllByBoardId(String) : List<TaskList>
+  }
+
+  interface TaskRepository {
+    + save(Task) : Task
+    + findById(String) : Optional<Task>
+    + deleteById(String) : void
+    + findByListIdOrderByPositionAsc(String) : List<Task>
+  }
+}
+
+package "Exception" {
+  class NotFoundException {
+    - String message
+    + NotFoundException(String)
+  }
+
+  class GlobalExceptionHandler {
+    + handleNotFoundException(NotFoundException) : ResponseEntity
+    + handleValidationException(ValidationException) : ResponseEntity
+  }
+}
+
+' Relationships
+BoardController ..> BoardService
+BoardController ..> Board
+TaskListController ..> TaskListService
+TaskListController ..> TaskList
+TaskController ..> TaskService
+TaskController ..> Task
+TaskController ..> CreateTaskRequest
+TaskController ..> UpdateTaskRequest
+TaskController ..> MoveTaskRequest
+
+BoardService <|.. BoardServiceImpl
+TaskListService <|.. TaskListServiceImpl
+TaskService <|.. TaskServiceImpl
+
+BoardServiceImpl ..> BoardRepository
+TaskListServiceImpl ..> TaskListRepository
+TaskServiceImpl ..> TaskRepository
+
+BoardRepository ..> Board
+TaskListRepository ..> TaskList
+TaskRepository ..> Task
+
+TaskService ..> CreateTaskRequest
+TaskService ..> UpdateTaskRequest
+TaskService ..> MoveTaskRequest
+
+GlobalExceptionHandler ..> NotFoundException
+TaskServiceImpl ..> NotFoundException
+
+Task ..> TaskList : belongs to
+TaskList ..> Board : belongs to
+
+@enduml
+
